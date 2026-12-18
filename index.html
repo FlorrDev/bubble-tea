@@ -137,3 +137,67 @@ addons.push(() => {
   });
 });
 </script>
+<script>
+let lootOrbs = [];
+let currentTier = 0;
+const toppings = [
+  { name: 'Common Tapioca', color: '#3d2314', size: 10, bonusDmg: 0 },
+  { name: 'Rare Lychee Jelly', color: '#4da6ff', size: 12, bonusDmg: 0.4 },
+  { name: 'Epic Strawberry', color: '#ff4d94', size: 14, bonusDmg: 1.0 }
+];
+
+let lastScore = 0;
+
+addons.push(() => {
+  // Detect when a bug was just smashed in Step 4 and drop a loot orb
+  if (score > lastScore) {
+    lastScore = score;
+    if (Math.random() < 0.45) { // 45% drop chance
+      let dropTier = Math.random() < 0.25 ? 2 : 1; // Rare or Epic
+      lootOrbs.push({
+        x: player.x + (Math.random() - 0.5) * 140,
+        y: player.y + (Math.random() - 0.5) * 140,
+        tier: dropTier,
+        pulse: 0
+      });
+    }
+  }
+
+  // Draw & collect glowing loot orbs
+  lootOrbs.forEach((orb, idx) => {
+    orb.pulse += 0.1;
+    let glowR = 11 + Math.sin(orb.pulse) * 3;
+    ctx.fillStyle = toppings[orb.tier].color;
+    ctx.beginPath(); ctx.arc(orb.x, orb.y, glowR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Pick up orb when your boba cup touches it
+    if (Math.hypot(player.x - orb.x, player.y - orb.y) < player.r + 12) {
+      if (orb.tier > currentTier) currentTier = orb.tier;
+      lootOrbs.splice(idx, 1);
+    }
+  });
+
+  // Update HUD text with your current topping rarity
+  document.getElementById('hud').innerText = `Score: ${score} | ${toppings[currentTier].name}`;
+
+  // Draw upgraded toppings & deal bonus damage to bugs
+  let t = toppings[currentTier];
+  if (currentTier > 0) {
+    for (let i = 0; i < 5; i++) {
+      let a = player.angle + (i * Math.PI * 2 / 5);
+      let px = player.x + Math.cos(a) * player.orbitR;
+      let py = player.y + Math.sin(a) * player.orbitR;
+
+      ctx.fillStyle = t.color;
+      ctx.beginPath(); ctx.arc(px, py, t.size, 0, Math.PI * 2); ctx.fill();
+
+      enemies.forEach(en => {
+        if (Math.hypot(px - en.x, py - en.y) < t.size + en.r) {
+          en.hp -= t.bonusDmg;
+        }
+      });
+    }
+  }
+});
+</script>
