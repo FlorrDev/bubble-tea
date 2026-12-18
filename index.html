@@ -339,3 +339,60 @@ addons.push(() => {
   });
 });
 </script>
+<div id="startmenu" style="position:fixed;inset:0;background:rgba(253,246,236,0.96);font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:20;">
+  <h1 style="font-size:40px;color:#5c4033;margin-bottom:5px;">Boba Arena</h1>
+  <p style="font-size:16px;color:#8c6d53;margin-bottom:20px;">Pick your flavor & smash the bugs!</p>
+  
+  <div style="display:flex;gap:12px;margin-bottom:25px;">
+    <button onclick="setFlavor('#e6ccb2')" style="width:45px;height:45px;border-radius:50%;border:3px solid #5c4033;background:#e6ccb2;" title="Classic"></button>
+    <button onclick="setFlavor('#b7e4c7')" style="width:45px;height:45px;border-radius:50%;border:3px solid #5c4033;background:#b7e4c7;" title="Matcha"></button>
+    <button onclick="setFlavor('#d8bbff')" style="width:45px;height:45px;border-radius:50%;border:3px solid #5c4033;background:#d8bbff;" title="Taro"></button>
+    <button onclick="setFlavor('#ffccd5')" style="width:45px;height:45px;border-radius:50%;border:3px solid #5c4033;background:#ffccd5;" title="Strawberry"></button>
+  </div>
+
+  <button onclick="startGame()" style="padding:16px 45px;font-size:22px;font-weight:bold;border:none;border-radius:30px;background:#ff6b6b;color:white;box-shadow:0 4px 12px rgba(255,107,107,0.4);">PLAY</button>
+</div>
+
+<div id="highscore" style="position:fixed;top:15px;right:15px;font-family:sans-serif;font-size:18px;font-weight:bold;color:#8c6d53;">Best: 0</div>
+
+<script>
+let gameStarted = false;
+let cupColor = '#e6ccb2';
+let bestScore = Number(localStorage.getItem('bobaBestScore')) || 0;
+document.getElementById('highscore').innerText = 'Best: ' + bestScore;
+
+function setFlavor(color) {
+  cupColor = color;
+  playPop(420);
+}
+
+function startGame() {
+  gameStarted = true;
+  document.getElementById('startmenu').style.display = 'none';
+  playPop(500);
+}
+
+addons.push(() => {
+  // Keep player healed & out of danger while on the Start Menu
+  if (!gameStarted) {
+    player.hp = player.maxHp;
+    return;
+  }
+
+  // Paint chosen Boba Flavor over the cup body
+  ctx.fillStyle = cupColor;
+  ctx.beginPath(); ctx.arc(player.x, player.y, player.r - 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3d2314';
+  ctx.beginPath();
+  ctx.arc(player.x - 8, player.y + 4, 3, 0, Math.PI * 2);
+  ctx.arc(player.x + 8, player.y + 4, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Save new High Score automatically to iPad/browser storage
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem('bobaBestScore', bestScore);
+    document.getElementById('highscore').innerText = 'Best: ' + bestScore;
+  }
+});
+</script>
