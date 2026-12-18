@@ -396,3 +396,76 @@ addons.push(() => {
   }
 });
 </script>
+<button id="shoot" style="position:fixed;bottom:110px;right:25px;width:70px;height:70px;border-radius:50%;border:none;background:#f4a261;color:white;font-weight:bold;font-size:13px;opacity:0.9;user-select:none;">SHOOT</button>
+
+<script>
+let shots = [];
+let aimAngle = 0;
+
+document.getElementById('shoot').ontouchstart = e => {
+  e.preventDefault();
+  if (!gameStarted || isGameOver) return;
+  shots.push({
+    x: player.x,
+    y: player.y,
+    vx: Math.cos(aimAngle) * 11,
+    vy: Math.sin(aimAngle) * 11,
+    life: 60
+  });
+  playPop(600);
+};
+
+addons.push(() => {
+  if (!gameStarted || isGameOver) return;
+
+  // 1. Draw subtle cafe tabletop grid lines
+  ctx.strokeStyle = 'rgba(92, 64, 51, 0.06)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < c.width; gx += 45) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, c.height); ctx.stroke();
+  }
+  for (let gy = 0; gy < c.height; gy += 45) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(c.width, gy); ctx.stroke();
+  }
+
+  // 2. Track the direction your boba cup is moving so shots aim naturally
+  let dx = target.x - player.x, dy = target.y - player.y;
+  if (Math.hypot(dx, dy) > 4) {
+    aimAngle = Math.atan2(dy, dx);
+  }
+
+  // 3. Move, draw, and collide fired tapioca pearls
+  shots.forEach((s, sIdx) => {
+    s.x += s.vx;
+    s.y += s.vy;
+    s.life--;
+
+    ctx.fillStyle = '#3d2314';
+    ctx.beginPath(); ctx.arc(s.x, s.y, 7, 0, Math.PI * 2); ctx.fill();
+
+    // Hit regular bugs
+    enemies.forEach((en, eIdx) => {
+      if (Math.hypot(s.x - en.x, s.y - en.y) < 7 + en.r) {
+        en.hp -= 2 + currentTier;
+        s.life = 0;
+        if (en.hp <= 0) {
+          enemies.splice(eIdx, 1);
+          score += 10;
+          document.getElementById('hud').innerText = `Score: ${score} | ${toppings[currentTier].name}`;
+          spawnBug();
+        }
+      }
+    });
+
+    // Hit Angry Blender Bosses
+    bosses.forEach(b => {
+      if (Math.hypot(s.x - b.x, s.y - b.y) < 7 + b.r) {
+        b.hp -= 2 + currentTier;
+        s.life = 0;
+      }
+    });
+
+    if (s.life <= 0) shots.splice(sIdx, 1);
+  });
+});
+</script>
