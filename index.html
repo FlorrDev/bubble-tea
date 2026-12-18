@@ -564,3 +564,25 @@ addons.push(() => {
   });
 });
 </script>
+<script>
+let realX = player.x;
+let realY = player.y;
+const walkSpeed = 4.2; // Steady walking speed (lower = slower, higher = faster)
+
+addons.push(() => {
+  // Calculate direction from our real position to your finger
+  let dx = target.x - realX;
+  let dy = target.y - realY;
+  let dist = Math.hypot(dx, dy);
+
+  // Walk smoothly at a steady speed instead of jerking across the screen!
+  if (dist > 4) {
+    realX += (dx / dist) * Math.min(walkSpeed, dist);
+    realY += (dy / dist) * Math.min(walkSpeed, dist);
+  }
+
+  // Lock the cup to this smooth, steady position
+  player.x = realX;
+  player.y = realY;
+});
+</script>
