@@ -201,3 +201,48 @@ addons.push(() => {
   }
 });
 </script>
+<div id="gameover" style="display:none;position:fixed;inset:0;background:rgba(61,35,20,0.85);color:#fdf6ec;font-family:sans-serif;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:10;">
+  <h1 style="font-size:36px;margin-bottom:10px;">Cup Spilled!</h1>
+  <p id="finalscore" style="font-size:22px;margin-bottom:25px;">Final Score: 0</p>
+  <button onclick="location.reload()" style="padding:15px 35px;font-size:20px;font-weight:bold;border:none;border-radius:30px;background:#ff6b6b;color:white;">Play Again</button>
+</div>
+
+<script>
+player.hp = 100;
+player.maxHp = 100;
+let isGameOver = false;
+
+addons.push(() => {
+  if (isGameOver) return;
+
+  // 1. Check if any bug touches your boba cup directly
+  enemies.forEach(en => {
+    if (Math.hypot(player.x - en.x, player.y - en.y) < player.r + en.r) {
+      player.hp -= 0.8; // Take damage while touching
+      // Bounce bug slightly away so it doesn't instant-kill you
+      en.vx *= -1;
+      en.vy *= -1;
+    }
+  });
+
+  // Slowly regenerate a tiny bit of HP when safe
+  if (player.hp < player.maxHp) player.hp += 0.03;
+
+  // 2. Draw Health Bar right below your Boba Cup
+  let barW = 54, barH = 7;
+  let bx = player.x - barW / 2;
+  let by = player.y + player.r + 12;
+
+  ctx.fillStyle = '#5c4033';
+  ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+  ctx.fillStyle = player.hp > 35 ? '#4ecdc4' : '#ff6b6b';
+  ctx.fillRect(bx, by, Math.max(0, (player.hp / player.maxHp) * barW), barH);
+
+  // 3. Trigger Game Over if HP hits 0
+  if (player.hp <= 0) {
+    isGameOver = true;
+    document.getElementById('finalscore').innerText = 'Final Score: ' + score;
+    document.getElementById('gameover').style.display = 'flex';
+  }
+});
+</script>
