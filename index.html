@@ -87,3 +87,53 @@ addons.push(() => {
   player.orbitR += (player.targetOrbit - player.orbitR) * 0.15;
 });
 </script>
+<div id="hud" style="position:fixed;top:15px;left:15px;font-family:sans-serif;font-size:20px;font-weight:bold;color:#5c4033;">Score: 0</div>
+
+<script>
+let score = 0;
+let enemies = [];
+
+function spawnBug() {
+  enemies.push({
+    x: Math.random() * c.width,
+    y: Math.random() * c.height,
+    r: 16,
+    hp: 3,
+    vx: (Math.random() - 0.5) * 2.5,
+    vy: (Math.random() - 0.5) * 2.5
+  });
+}
+for (let i = 0; i < 10; i++) spawnBug();
+
+addons.push(() => {
+  // Check if any of the 5 spinning pearls hit a bug
+  for (let i = 0; i < 5; i++) {
+    let a = player.angle + (i * Math.PI * 2 / 5);
+    let px = player.x + Math.cos(a) * player.orbitR;
+    let py = player.y + Math.sin(a) * player.orbitR;
+
+    enemies.forEach((en, idx) => {
+      if (Math.hypot(px - en.x, py - en.y) < 10 + en.r) {
+        en.hp -= 0.25;
+        if (en.hp <= 0) {
+          enemies.splice(idx, 1);
+          score += 10;
+          document.getElementById('hud').innerText = 'Score: ' + score;
+          spawnBug();
+        }
+      }
+    });
+  }
+
+  // Move and draw the red sugar-cube bugs
+  enemies.forEach(en => {
+    en.x += en.vx;
+    en.y += en.vy;
+    if (en.x < 16 || en.x > c.width - 16) en.vx *= -1;
+    if (en.y < 16 || en.y > c.height - 16) en.vy *= -1;
+
+    ctx.fillStyle = '#e63946';
+    ctx.fillRect(en.x - en.r, en.y - en.r, en.r * 2, en.r * 2);
+  });
+});
+</script>
