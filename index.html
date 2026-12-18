@@ -112,6 +112,22 @@ loop = function() {
   ctx.arc(player.x + 8, player.y + 4, 3, 0, Math.PI * 2);
   ctx.fill();
 };
+<script>
+// Save where the cup actually is before the old loops teleport it
+let smoothX = player.x;
+let smoothY = player.y;
+
+// Override the teleporting by pulling it back and moving slowly (0.06 speed)
+const glideLoop = loop;
+loop = function() {
+  // Move smoothly toward your finger (change 0.06 to 0.03 for even slower, or 0.12 for faster)
+  smoothX += (target.x - smoothX) * 0.06;
+  smoothY += (target.y - smoothY) * 0.06;
+
+  // Lock player position to our smooth coordinates
+  player.x = smoothX;
+  player.y = smoothY;
+
+  glideLoop();
+};
 </script>
-
-
