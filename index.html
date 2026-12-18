@@ -3,7 +3,7 @@
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-  body { margin: 0; overflow: hidden; background: #fdf6ec; touch-action: none; }
+  body { margin: 0; overflow: hidden; background: #fdf6ec; touch-action: none; position: fixed; width: 100%; height: 100%; }
   canvas { display: block; }
 </style>
 </head>
@@ -13,121 +13,41 @@
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 c.width = innerWidth; c.height = innerHeight;
 
-// 1. Your Boba Cup setup
 let player = { x: c.width / 2, y: c.height / 2, r: 28 };
 let target = { x: player.x, y: player.y };
+let addons = [];
 
-// 2. Follow your finger on iPad (or mouse on PC)
-c.addEventListener('touchstart', e => { target.x = e.touches[0].clientX; target.y = e.touches[0].clientY; });
-c.addEventListener('touchmove', e => { target.x = e.touches[0].clientX; target.y = e.touches[0].clientY; });
+// Smooth iPad touch controls
+c.addEventListener('touchstart', e => { e.preventDefault(); target.x = e.touches[0].clientX; target.y = e.touches[0].clientY; }, { passive: false });
+c.addEventListener('touchmove', e => { e.preventDefault(); target.x = e.touches[0].clientX; target.y = e.touches[0].clientY; }, { passive: false });
 c.addEventListener('mousemove', e => { target.x = e.clientX; target.y = e.clientY; });
 
 function loop() {
-  // Clear screen with warm cream color
   ctx.fillStyle = '#fdf6ec';
   ctx.fillRect(0, 0, c.width, c.height);
 
-  // Smoothly slide toward your finger
-  player.x += (target.x - player.x) * 0.1;
-  player.y += (target.y - player.y) * 0.1;
+  // Smooth slow glide toward your finger
+  player.x += (target.x - player.x) * 0.06;
+  player.y += (target.y - player.y) * 0.06;
 
-  // Draw the Boba Cup
-  ctx.fillStyle = '#d4a373';
+  // Boba Cup body & white rim
+  ctx.fillStyle = '#e6ccb2';
   ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#5c4033'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
 
-  // Draw the pink straw
-  ctx.fillStyle = '#ff6b6b';
-  ctx.fillRect(player.x - 5, player.y - 34, 10, 22);
+  // Pink straw & cute eyes
+  ctx.fillStyle = '#ff758f';
+  ctx.fillRect(player.x + 6, player.y - 24, 9, 20);
+  ctx.fillStyle = '#3d2314';
+  ctx.beginPath();
+  ctx.arc(player.x - 8, player.y + 4, 3, 0, Math.PI * 2);
+  ctx.arc(player.x + 8, player.y + 4, 3, 0, Math.PI * 2);
+  ctx.fill();
 
+  addons.forEach(fn => fn());
   requestAnimationFrame(loop);
 }
 loop();
 </script>
 </body>
 </html>
-<script>
-// Add orbit stats to your player from Step 1
-player.angle = 0;
-player.orbitR = 65;
-
-// Draw 5 spinning pearls on top of Step 1's canvas
-function step2() {
-  player.angle += 0.06;
-  for (let i = 0; i < 5; i++) {
-    let a = player.angle + (i * Math.PI * 2 / 5);
-    let px = player.x + Math.cos(a) * player.orbitR;
-    let py = player.y + Math.sin(a) * player.orbitR;
-
-    ctx.fillStyle = '#3d2314';
-    ctx.beginPath();
-    ctx.arc(px, py, 10, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  requestAnimationFrame(step2);
-}
-step2();
-<script>
-// 1. Lock the screen so dragging your finger doesn't bounce or zoom the iPad page
-document.body.style.position = 'fixed';
-document.body.style.width = '100%';
-document.body.style.height = '100%';
-
-// 2. Stop the random jumping by resetting target cleanly on touch
-c.ontouchstart = e => {
-  e.preventDefault();
-  target.x = e.touches[0].clientX;
-  target.y = e.touches[0].clientY;
-};
-c.ontouchmove = e => {
-  e.preventDefault();
-  target.x = e.touches[0].clientX;
-  target.y = e.touches[0].clientY;
-};
-
-// 3. Give your Boba Cup a clear plastic rim, milk tea gradient, and cute face so it doesn't look like a coconut!
-const fixCupLoop = loop;
-loop = function() {
-  fixCupLoop();
-
-  // Milky tea body
-  ctx.fillStyle = '#e6ccb2';
-  ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
-
-  // Clear plastic cup rim
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
-
-  // Wide boba straw (angled slightly)
-  ctx.save();
-  ctx.translate(player.x + 8, player.y - 8);
-  ctx.rotate(0.3);
-  ctx.fillStyle = '#ff758f';
-  ctx.fillRect(-5, -18, 10, 22);
-  ctx.restore();
-
-  // Cute eyes so it looks alive
-  ctx.fillStyle = '#3d2314';
-  ctx.beginPath();
-  ctx.arc(player.x - 8, player.y + 4, 3, 0, Math.PI * 2);
-  ctx.arc(player.x + 8, player.y + 4, 3, 0, Math.PI * 2);
-  ctx.fill();
-};
-<script>
-// Save where the cup actually is before the old loops teleport it
-let smoothX = player.x;
-let smoothY = player.y;
-
-// Override the teleporting by pulling it back and moving slowly (0.06 speed)
-const glideLoop = loop;
-loop = function() {
-  // Move smoothly toward your finger (change 0.06 to 0.03 for even slower, or 0.12 for faster)
-  smoothX += (target.x - smoothX) * 0.06;
-  smoothY += (target.y - smoothY) * 0.06;
-
-  // Lock player position to our smooth coordinates
-  player.x = smoothX;
-  player.y = smoothY;
-
-  glideLoop();
-};
-</script>
