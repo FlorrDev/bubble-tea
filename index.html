@@ -69,3 +69,21 @@ addons.push(() => {
   }
 });
 </script>
+<button id="def" style="position:fixed;bottom:25px;right:115px;width:75px;height:75px;border-radius:50%;border:none;background:#4ecdc4;color:white;font-weight:bold;font-size:13px;opacity:0.85;user-select:none;">SHIELD</button>
+<button id="atk" style="position:fixed;bottom:25px;right:25px;width:75px;height:75px;border-radius:50%;border:none;background:#ff6b6b;color:white;font-weight:bold;font-size:13px;opacity:0.85;user-select:none;">EXPAND</button>
+
+<script>
+player.targetOrbit = 65;
+
+const atkBtn = document.getElementById('atk');
+const defBtn = document.getElementById('def');
+
+atkBtn.ontouchstart = e => { e.preventDefault(); player.targetOrbit = 115; };
+atkBtn.ontouchend = e => { e.preventDefault(); player.targetOrbit = 65; };
+defBtn.ontouchstart = e => { e.preventDefault(); player.targetOrbit = 38; };
+defBtn.ontouchend = e => { e.preventDefault(); player.targetOrbit = 65; };
+
+addons.push(() => {
+  player.orbitR += (player.targetOrbit - player.orbitR) * 0.15;
+});
+</script>
