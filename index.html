@@ -1090,4 +1090,302 @@ addons.push(() => {
   }
 });
 </script>
+<script>
+let jawbreakers = [];
+let sixthSlotUnlocked = false;
+let sixthCooldown = 0;
+
+function spawnJawbreaker() {
+  jawbreakers.push({
+    x: Math.random() < 0.5 ? 30 : c.width - 30,
+    y: Math.random() * c.height,
+    r: 23,
+    hp: 14,
+    maxHp: 14,
+    vx: (Math.random() - 0.5) * 1.4,
+    vy: (Math.random() - 0.5) * 1.4
+  });
+}
+for (let i = 0; i < 3; i++) spawnJawbreaker();
+
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  // 1. Unlock a 6th Bonus Orbiting Topping at Epic Rank (400 pts)!
+  if (score >= 400 && !sixthSlotUnlocked) {
+    sixthSlotUnlocked = true;
+    popups.push({ x: player.x, y: player.y - 70, text: '+1 BONUS ORBITING SLOT!', color: '#ffd166', life: 90 });
+    playPop(720);
+  }
+
+  // Draw & handle the 6th Bonus Topping (mirrors Slot 1 on an outer ring!)
+  if (sixthSlotUnlocked) {
+    let bonusItem = toppingCatalog[loadout[0]];
+    let bx = player.x + Math.cos(-player.angle * 1.3) * (player.orbitR + 24);
+    let by = player.y + Math.sin(-player.angle * 1.3) * (player.orbitR + 24);
+
+    if (sixthCooldown > 0) {
+      sixthCooldown--;
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, by, bonusItem.r * (1 - sixthCooldown / 60), 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.fillStyle = bonusItem.color;
+      ctx.beginPath(); ctx.arc(bx, by, bonusItem.r + 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.stroke();
+
+      let hit = false;
+      enemies.forEach(en => { if (!hit && Math.hypot(bx - en.x, by - en.y) < bonusItem.r + en.r) { en.hp -= 3 + bonusItem.dmg * 2; hit = true; } });
+      flies.forEach(fly => { if (!hit && Math.hypot(bx - fly.x, by - fly.y) < bonusItem.r + fly.r) { fly.hp -= 3 + bonusItem.dmg * 2; hit = true; } });
+      jawbreakers.forEach(jb => { if (!hit && Math.hypot(bx - jb.x, by - jb.y) < bonusItem.r + jb.r) { jb.hp -= 3 + bonusItem.dmg * 2; hit = true; } });
+      bosses.forEach(b => { if (!hit && Math.hypot(bx - b.x, by - b.y) < bonusItem.r + b.r) { b.hp -= 4 + bonusItem.dmg * 2; hit = true; } });
+      if (hit) { sixthCooldown = 50; playPop(380); }
+    }
+  }
+
+  // 2. Update & draw Heavy Jawbreaker enemies
+  jawbreakers.forEach((jb, jIdx) => {
+    jb.x += jb.vx;
+    jb.y += jb.vy;
+    if (jb.x < jb.r || jb.x > c.width - jb.r) jb.vx *= -1;
+    if (jb.y < jb.r || jb.y > c.height - jb.r) jb.vy *= -1;
+
+    // Hurt player on direct collision
+    if (Math.hypot(player.x - jb.x, player.y - jb.y) < player.r + jb.r) {
+      player.hp -= 1.0;
+      jb.vx *= -1;
+      jb.vy *= -1;
+    }
+
+    // Check hits from your 5 main orbiting toppings
+    let rankMult = rarityRanks[rarityIdx].mult;
+    for (let i = 0; i < 5; i++) {
+      if (slotCooldowns[i] > 0) continue;
+      let item = toppingCatalog[loadout[i]];
+      let a = player.angle + (i * Math.PI * 2 / 5);
+      let px = player.x + Math.cos(a) * player.orbitR;
+      let py = player.y + Math.sin(a) * player.orbitR;
+
+      if (Math.hypot(px - jb.x, py - jb.y) < item.r + jb.r) {
+        jb.hp -= (0.4 + item.dmg) * rankMult;
+        slotCooldowns[i] = 75;
+        playPop(220);
+      }
+    }
+
+    // Check hits from SHOOT pearls
+    shots.forEach(s => {
+      if (Math.hypot(s.x - jb.x, s.y - jb.y) < 7 + jb.r) {
+        jb.hp -= (2 + currentTier) * rankMult;
+        s.life = 0;
+      }
+    });
+
+    // Draw striped Jawbreaker sphere + mini crack/HP bar
+    ctx.fillStyle = '#ff9f1c';
+    ctx.beginPath(); ctx.arc(jb.x, jb.y, jb.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+
+    ctx.fillStyle = '#5c4033';
+    ctx.fillRect(jb.x - 18, jb.y - jb.r - 10, 36, 4);
+    ctx.fillStyle = '#2ec4b6';
+    ctx.fillRect(jb.x - 18, jb.y - jb.r - 10, Math.max(0, (jb.hp / jb.maxHp) * 36), 4);
+
+    // Jawbreaker Cracked!
+    if (jb.hp <= 0) {
+      jawbreakers.splice(jIdx, 1);
+      score += 35;
+      playPop(500);
+      if (Math.random() < 0.6) healDrops.push({ x: jb.x, y: jb.y, life: 450 });
+      spawnJawbreaker();
+    }
+  });
+});
+</script>
+<div id="leaderboard" style="position:fixed;top:45px;right:15px;background:rgba(253,246,236,0.85);border:2px solid #5c4033;border-radius:12px;padding:8px 12px;font-family:sans-serif;font-size:12px;color:#5c4033;min-width:125px;z-index:12;">
+  <div style="font-weight:bold;border-bottom:1px solid #d4a373;margin-bottom:4px;padding-bottom:2px;">Top Cups</div>
+  <div id="lblist"></div>
+</div>
+
+<script>
+const botProfiles = [
+  { name: 'MatchaKing', color: '#b7e4c7', pearl: '#52b788' },
+  { name: 'TaroQueen',  color: '#d8bbff', pearl: '#9d4edd' },
+  { name: 'TapiocaBot', color: '#e6ccb2', pearl: '#3d2314' },
+  { name: 'BerrySlurp', color: '#ffccd5', pearl: '#ff4d6d' }
+];
+
+let rivals = [];
+
+function spawnRival(idx) {
+  let prof = botProfiles[idx % botProfiles.length];
+  rivals.push({
+    name: prof.name,
+    color: prof.color,
+    pearl: prof.pearl,
+    x: Math.random() * c.width,
+    y: Math.random() * c.height,
+    r: 24,
+    hp: 20,
+    maxHp: 20,
+    angle: Math.random() * 6,
+    score: 20 + Math.floor(Math.random() * 60),
+    tx: Math.random() * c.width,
+    ty: Math.random() * c.height,
+    changeTimer: 0
+  });
+}
+for (let i = 0; i < 4; i++) spawnRival(i);
+
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  // 1. Update, draw, and battle AI Rival Boba Cups
+  rivals.forEach((bot, rIdx) => {
+    bot.changeTimer--;
+    if (bot.changeTimer <= 0 || Math.hypot(bot.tx - bot.x, bot.ty - bot.y) < 20) {
+      bot.tx = 40 + Math.random() * (c.width - 80);
+      bot.ty = 40 + Math.random() * (c.height - 80);
+      bot.changeTimer = 90 + Math.floor(Math.random() * 80);
+      bot.score += 5; // Bots slowly farm points in the arena
+    }
+
+    let dx = bot.tx - bot.x, dy = bot.ty - bot.y;
+    let dist = Math.hypot(dx, dy);
+    if (dist > 1) {
+      bot.x += (dx / dist) * 2.2;
+      bot.y += (dy / dist) * 2.2;
+    }
+    bot.angle += 0.06;
+
+    // Draw Rival Boba Cup + Name Tag + Health Bar
+    ctx.fillStyle = bot.color;
+    ctx.beginPath(); ctx.arc(bot.x, bot.y, bot.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5c4033'; ctx.lineWidth = 3; ctx.stroke();
+
+    ctx.fillStyle = '#5c4033';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(bot.name, bot.x, bot.y - bot.r - 12);
+    ctx.textAlign = 'left';
+
+    // Mini Rival HP bar
+    ctx.fillStyle = '#5c4033';
+    ctx.fillRect(bot.x - 20, bot.y - bot.r - 8, 40, 4);
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillRect(bot.x - 20, bot.y - bot.r - 8, Math.max(0, (bot.hp / bot.maxHp) * 40), 4);
+
+    // Draw Rival's 3 Orbiting Pearls & hurt player if they touch your cup
+    for (let i = 0; i < 3; i++) {
+      let a = bot.angle + (i * Math.PI * 2 / 3);
+      let bpx = bot.x + Math.cos(a) * 46;
+      let bpy = bot.y + Math.sin(a) * 46;
+      ctx.fillStyle = bot.pearl;
+      ctx.beginPath(); ctx.arc(bpx, bpy, 8, 0, Math.PI * 2); ctx.fill();
+
+      if (Math.hypot(bpx - player.x, bpy - player.y) < 8 + player.r) {
+        player.hp -= 0.4;
+      }
+    }
+
+    // Check hits from your 5 orbiting toppings
+    let rankMult = rarityRanks[rarityIdx].mult;
+    for (let i = 0; i < 5; i++) {
+      if (slotCooldowns[i] > 0) continue;
+      let item = toppingCatalog[loadout[i]];
+      let a = player.angle + (i * Math.PI * 2 / 5);
+      let px = player.x + Math.cos(a) * player.orbitR;
+      let py = player.y + Math.sin(a) * player.orbitR;
+
+      if (Math.hypot(px - bot.x, py - bot.y) < item.r + bot.r) {
+        bot.hp -= (1.5 + item.dmg * 2) * rankMult;
+        slotCooldowns[i] = 65;
+        playPop(340);
+      }
+    }
+
+    // Check hits from SHOOT pearls
+    shots.forEach(s => {
+      if (Math.hypot(s.x - bot.x, s.y - bot.y) < 7 + bot.r) {
+        bot.hp -= (3 + currentTier) * rankMult;
+        s.life = 0;
+      }
+    });
+
+    // Rival Defeated!
+    if (bot.hp <= 0) {
+      score += 45;
+      popups.push({ x: bot.x, y: bot.y - 20, text: `SLURPED ${bot.name}! +45`, color: '#9d4edd', life: 65 });
+      playPop(620);
+      if (Math.random() < 0.7) healDrops.push({ x: bot.x, y: bot.y, life: 450 });
+      rivals.splice(rIdx, 1);
+      spawnRival(rIdx);
+    }
+  });
+
+  // 2. Update Live Top-5 Leaderboard
+  let entries = [{ name: 'You', pts: score, isMe: true }];
+  rivals.forEach(b => entries.push({ name: b.name, pts: b.score, isMe: false }));
+  entries.sort((a, b) => b.pts - a.pts);
+
+  const lbList = document.getElementById('lblist');
+  lbList.innerHTML = entries.map((e, i) =>
+    `<div style="font-weight:${e.isMe ? 'bold' : 'normal'};color:${e.isMe ? '#ff4d6d' : '#5c4033'};">${i + 1}. ${e.name}: ${e.pts}</div>`
+  ).join('');
+});
+</script>
+<script>
+// 1. Add a Player Name input box right onto your existing Start Menu
+const startMenu = document.getElementById('startmenu');
+const playBtn = startMenu.querySelector('button[onclick="startGame()"]');
+
+const nameInput = document.createElement('input');
+nameInput.id = 'playername';
+nameInput.type = 'text';
+nameInput.maxLength = 14;
+nameInput.placeholder = 'Enter your name...';
+nameInput.value = localStorage.getItem('bobaPlayerName') || '';
+nameInput.style.cssText = 'padding:12px 18px;font-size:16px;border:3px solid #5c4033;border-radius:20px;background:#ffffff;color:#5c4033;text-align:center;font-weight:bold;margin-bottom:18px;outline:none;width:210px;';
+startMenu.insertBefore(nameInput, playBtn);
+
+let myDisplayName = nameInput.value || 'You';
+
+const originalStart = startGame;
+startGame = function() {
+  myDisplayName = nameInput.value.trim() || 'You';
+  localStorage.setItem('bobaPlayerName', myDisplayName);
+  originalStart();
+};
+
+// 2. Add a "COPY SCORE FOR DISCORD" button onto your Game Over screen
+const gameOverDiv = document.getElementById('gameover');
+const shareBtn = document.createElement('button');
+shareBtn.innerText = 'Copy Score for Discord';
+shareBtn.style.cssText = 'padding:13px 28px;font-size:17px;font-weight:bold;border:2px solid #fdf6ec;border-radius:30px;background:#5865F2;color:white;margin-bottom:14px;';
+shareBtn.onclick = () => {
+  let rankName = rarityRanks[rarityIdx].name;
+  let shareMsg = `🧋 **Boba Arena** — **${myDisplayName}** scored **${score} pts** (Rank: **${rankName}**) 🏆 Can you beat my cup?`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(shareMsg);
+    shareBtn.innerText = 'Copied! Paste in Discord ✓';
+  } else {
+    alert(shareMsg);
+  }
+};
+gameOverDiv.insertBefore(shareBtn, gameOverDiv.querySelector('button'));
+
+// 3. Show your custom name on the live Top-5 Leaderboard!
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  let entries = [{ name: myDisplayName, pts: score, isMe: true }];
+  rivals.forEach(b => entries.push({ name: b.name, pts: b.score, isMe: false }));
+  entries.sort((a, b) => b.pts - a.pts);
+
+  const lbList = document.getElementById('lblist');
+  lbList.innerHTML = entries.map((e, i) =>
+    `<div style="font-weight:${e.isMe ? 'bold' : 'normal'};color:${e.isMe ? '#ff4d6d' : '#5c4033'};">${i + 1}. ${e.name}: ${e.pts}</div>`
+  ).join('');
+});
+</script>
 
