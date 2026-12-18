@@ -1442,4 +1442,115 @@ addons.push(() => {
   });
 });
 </script>
+<script>
+// 1. Add Password input & Account Status message onto your Start Menu
+const passInput = document.createElement('input');
+passInput.id = 'playerpass';
+passInput.type = 'password';
+passInput.placeholder = 'Enter password...';
+passInput.style.cssText = 'padding:11px 18px;font-size:15px;border:3px solid #5c4033;border-radius:20px;background:#ffffff;color:#5c4033;text-align:center;font-weight:bold;margin-bottom:10px;outline:none;width:210px;';
+startMenu.insertBefore(passInput, playBtn);
+
+const authMsg = document.createElement('div');
+authMsg.style.cssText = 'font-size:13px;color:#8c6d53;margin-bottom:14px;font-weight:bold;';
+authMsg.innerText = 'Enter username & password to load or create a save!';
+startMenu.insertBefore(authMsg, playBtn);
+
+let activeAccountUser = null;
+
+// Load all saved local accounts from device storage
+function getSavedAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem('bobaGameAccounts') || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveCurrentAccountProgress() {
+  if (!activeAccountUser) return;
+  let accounts = getSavedAccounts();
+  if (!accounts[activeAccountUser]) return;
+
+  let unlockedList = {};
+  Object.keys(toppingCatalog).forEach(k => unlockedList[k] = toppingCatalog[k].unlocked);
+
+  accounts[activeAccountUser].bestScore = bestScore;
+  accounts[activeAccountUser].unlocked = unlockedList;
+  accounts[activeAccountUser].loadout = [...loadout];
+  accounts[activeAccountUser].flavor = cupColor;
+
+  localStorage.setItem('bobaGameAccounts', JSON.stringify(accounts));
+}
+
+// 2. Verify Password or Create New Account when tapping PLAY
+const prevStartFn = startGame;
+startGame = function() {
+  const uname = nameInput.value.trim();
+  const upass = passInput.value.trim();
+
+  // If left blank, let them play as a temporary Guest
+  if (!uname || !upass) {
+    activeAccountUser = null;
+    prevStartFn();
+    return;
+  }
+
+  let accounts = getSavedAccounts();
+
+  if (accounts[uname]) {
+    // Existing account: check password!
+    if (accounts[uname].pass !== upass) {
+      authMsg.style.color = '#e63946';
+      authMsg.innerText = `Incorrect password for "${uname}"!`;
+      playPop(180);
+      return;
+    }
+
+    // Password matched! Restore saved progress:
+    activeAccountUser = uname;
+    bestScore = accounts[uname].bestScore || 0;
+    document.getElementById('highscore').innerText = 'Best: ' + bestScore;
+
+    if (accounts[uname].flavor) cupColor = accounts[uname].flavor;
+
+    if (accounts[uname].unlocked) {
+      Object.keys(accounts[uname].unlocked).forEach(k => {
+        if (toppingCatalog[k]) toppingCatalog[k].unlocked = accounts[uname].unlocked[k];
+      });
+    }
+
+    if (accounts[uname].loadout && accounts[uname].loadout.length === 5) {
+      loadout = [...accounts[uname].loadout];
+    }
+
+    renderLoadoutUI();
+    prevStartFn();
+  } else {
+    // Brand new username: register new save profile automatically!
+    activeAccountUser = uname;
+    accounts[uname] = {
+      pass: upass,
+      bestScore: 0,
+      unlocked: {},
+      loadout: [...loadout],
+      flavor: cupColor
+    };
+    localStorage.setItem('bobaGameAccounts', JSON.stringify(accounts));
+    saveCurrentAccountProgress();
+    prevStartFn();
+  }
+};
+
+// 3. Auto-save account progress whenever you unlock toppings, change loadout, or beat your high score!
+let autoSaveTick = 0;
+addons.push(() => {
+  if (!gameStarted || !activeAccountUser) return;
+  autoSaveTick++;
+  if (autoSaveTick >= 120) { // Auto-saves every 2 seconds
+    autoSaveTick = 0;
+    saveCurrentAccountProgress();
+  }
+});
+</script>
 
