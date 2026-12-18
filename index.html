@@ -1553,4 +1553,119 @@ addons.push(() => {
   }
 });
 </script>
+<script>
+// Track permanent Crafting Levels for each topping (saved per account!)
+let toppingLevels = {};
+Object.keys(toppingCatalog).forEach(k => toppingLevels[k] = 1);
+
+// 1. Add a "CRAFT / FUSE (+20% Power)" button inside your existing Bag Modal
+const bagModal = document.getElementById('bagmodal');
+const doneBtn = bagModal.querySelector('button[onclick="toggleBag()"]');
+
+const craftPanel = document.createElement('div');
+craftPanel.style.cssText = 'background:rgba(253,246,236,0.12);border:2px solid #ffd166;border-radius:16px;padding:12px 16px;margin-bottom:18px;max-width:320px;';
+craftPanel.innerHTML = `
+  <div style="font-weight:bold;color:#ffd166;font-size:15px;margin-bottom:4px;">✨ Topping Forge (Upgrade Slot)</div>
+  <div id="craftinfo" style="font-size:12px;color:#e6ccb2;margin-bottom:10px;">Select a slot above to upgrade its power!</div>
+  <button id="craftbtn" style="padding:8px 20px;font-size:14px;font-weight:bold;border:none;border-radius:20px;background:#ffd166;color:#3d2314;">Fuse & Upgrade (50 pts)</button>
+`;
+bagModal.insertBefore(craftPanel, doneBtn);
+
+// Update Forge info whenever Bag UI refreshes
+const prevRenderLoadout = renderLoadoutUI;
+renderLoadoutUI = function() {
+  prevRenderLoadout();
+  let key = loadout[selectedSlot];
+  let item = toppingCatalog[key];
+  let lv = toppingLevels[key] || 1;
+  let cost = lv * 50;
+
+  const info = document.getElementById('craftinfo');
+  const btn = document.getElementById('craftbtn');
+  if (!info || !btn) return;
+
+  if (lv >= 5) {
+    info.innerText = `${item.name} is MAX LEVEL (Lv.5 ★)!`;
+    btn.innerText = 'MAXED OUT';
+    btn.style.opacity = '0.5';
+  } else {
+    info.innerText = `${item.name} (Lv.${lv} → Lv.${lv + 1}) | +25% Smash Damage`;
+    btn.innerText = `Fuse Upgrade (${cost} pts)`;
+    btn.style.opacity = score >= cost ? '1' : '0.5';
+  }
+
+  // Add Star Level tags onto the bottom HUD loadout slots
+  const barSlots = document.getElementById('loadoutbar').children;
+  for (let i = 0; i < barSlots.length; i++) {
+    let slotKey = loadout[i];
+    let slotLv = toppingLevels[slotKey] || 1;
+    if (slotLv > 1) {
+      barSlots[i].innerHTML += `<span style="color:#ff4d6d;font-size:8px;">Lv.${slotLv}</span>`;
+    }
+  }
+};
+
+document.getElementById('craftbtn').onclick = () => {
+  let key = loadout[selectedSlot];
+  let lv = toppingLevels[key] || 1;
+  let cost = lv * 50;
+  if (lv >= 5 || score < cost) {
+    playPop(180);
+    return;
+  }
+  score -= cost;
+  toppingLevels[key] = lv + 1;
+  document.getElementById('hud').innerText = `Score: ${score} | [${rarityRanks[rarityIdx].name}]`;
+  playPop(700);
+  saveCurrentAccountProgress();
+  renderLoadoutUI();
+};
+
+// 2. Hook Topping Levels into Account Save & Load!
+const prevSaveAcc = saveCurrentAccountProgress;
+saveCurrentAccountProgress = function() {
+  prevSaveAcc();
+  if (!activeAccountUser) return;
+  let accounts = getSavedAccounts();
+  if (accounts[activeAccountUser]) {
+    accounts[activeAccountUser].levels = { ...toppingLevels };
+    localStorage.setItem('bobaGameAccounts', JSON.stringify(accounts));
+  }
+};
+
+const prevStartAcc = startGame;
+startGame = function() {
+  prevStartAcc();
+  if (activeAccountUser) {
+    let accounts = getSavedAccounts();
+    if (accounts[activeAccountUser] && accounts[activeAccountUser].levels) {
+      toppingLevels = { ...toppingLevels, ...accounts[activeAccountUser].levels };
+      renderLoadoutUI();
+    }
+  }
+};
+
+// 3. Apply Craft Level Bonus Damage in combat!
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  for (let i = 0; i < 5; i++) {
+    if (slotCooldowns[i] > 0) continue;
+    let key = loadout[i];
+    let lv = toppingLevels[key] || 1;
+    if (lv <= 1) continue;
+
+    let item = toppingCatalog[key];
+    let a = player.angle + (i * Math.PI * 2 / 5);
+    let px = player.x + Math.cos(a) * player.orbitR;
+    let py = player.y + Math.sin(a) * player.orbitR;
+    let bonus = item.dmg * ((lv - 1) * 0.25);
+
+    enemies.forEach(en => { if (Math.hypot(px - en.x, py - en.y) < item.r + en.r) en.hp -= bonus; });
+    flies.forEach(fly => { if (Math.hypot(px - fly.x, py - fly.y) < item.r + fly.r) fly.hp -= bonus; });
+    jawbreakers.forEach(jb => { if (Math.hypot(px - jb.x, py - jb.y) < item.r + jb.r) jb.hp -= bonus; });
+    bosses.forEach(b => { if (Math.hypot(px - b.x, py - b.y) < item.r + b.r) b.hp -= bonus; });
+  }
+});
+</script>
 
