@@ -246,3 +246,96 @@ addons.push(() => {
   }
 });
 </script>
+<script>
+let bosses = [];
+let nextBossScore = 100;
+
+// Simple built-in sound effect generator (no audio files needed!)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playPop(freq) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(freq * 1.8, audioCtx.currentTime + 0.1);
+  gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.1);
+}
+
+let prevScore = 0;
+
+addons.push(() => {
+  if (isGameOver) return;
+
+  // Play pop sound when regular bug is smashed
+  if (score > prevScore) {
+    playPop(320);
+    prevScore = score;
+  }
+
+  // Spawn a Boss every 100 points
+  if (score >= nextBossScore) {
+    nextBossScore += 100;
+    bosses.push({
+      x: Math.random() < 0.5 ? 40 : c.width - 40,
+      y: 40,
+      r: 36,
+      hp: 25,
+      maxHp: 25
+    });
+    playPop(180);
+  }
+
+  // Update, draw, and battle Bosses
+  bosses.forEach((b, bIdx) => {
+    // Slowly chase your boba cup
+    let dx = player.x - b.x, dy = player.y - b.y;
+    let dist = Math.hypot(dx, dy);
+    if (dist > 1) {
+      b.x += (dx / dist) * 1.1;
+      b.y += (dy / dist) * 1.1;
+    }
+
+    // Hurt player if Boss touches cup
+    if (dist < player.r + b.r) {
+      player.hp -= 1.2;
+    }
+
+    // Check if your 5 orbiting toppings hit the Boss
+    let t = toppings[currentTier];
+    for (let i = 0; i < 5; i++) {
+      let a = player.angle + (i * Math.PI * 2 / 5);
+      let px = player.x + Math.cos(a) * player.orbitR;
+      let py = player.y + Math.sin(a) * player.orbitR;
+
+      if (Math.hypot(px - b.x, py - b.y) < t.size + b.r) {
+        b.hp -= (0.25 + t.bonusDmg);
+      }
+    }
+
+    // Draw Boss & Boss Health Bar
+    ctx.fillStyle = '#7209b7';
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#3a0ca3'; ctx.lineWidth = 4; ctx.stroke();
+
+    ctx.fillStyle = '#3d2314';
+    ctx.fillRect(b.x - 30, b.y - b.r - 14, 60, 6);
+    ctx.fillStyle = '#ff4d94';
+    ctx.fillRect(b.x - 30, b.y - b.r - 14, Math.max(0, (b.hp / b.maxHp) * 60), 6);
+
+    // Boss Defeated!
+    if (b.hp <= 0) {
+      bosses.splice(bIdx, 1);
+      score += 50;
+      prevScore = score;
+      playPop(520);
+      lootOrbs.push({ x: b.x, y: b.y, tier: 2, pulse: 0 }); // Guaranteed Epic drop!
+    }
+  });
+});
+</script>
