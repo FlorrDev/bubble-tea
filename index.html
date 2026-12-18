@@ -586,3 +586,320 @@ addons.push(() => {
   player.y = realY;
 });
 </script>
+<button id="dash" style="position:fixed;bottom:25px;left:25px;width:75px;height:75px;border-radius:50%;border:none;background:#9b5de5;color:white;font-weight:bold;font-size:13px;opacity:0.9;user-select:none;">DASH</button>
+
+<script>
+let dashTimer = 0;
+let bubbles = [];
+
+document.getElementById('dash').ontouchstart = e => {
+  e.preventDefault();
+  if (!gameStarted || isGameOver || dashTimer > 0) return;
+  dashTimer = 18; // Burst of speed for 18 frames
+  playPop(480);
+};
+
+addons.push(() => {
+  if (!gameStarted || isGameOver) return;
+
+  // 1. Draw a soft target ring where your finger is steering
+  let distToTarget = Math.hypot(target.x - realX, target.y - realY);
+  if (distToTarget > 8) {
+    ctx.strokeStyle = 'rgba(92, 64, 51, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, 16, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 2. Apply extra speed + spawn cute bubbles during DASH
+  if (dashTimer > 0) {
+    dashTimer--;
+    let dx = target.x - realX, dy = target.y - realY;
+    let dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      realX += (dx / dist) * 6.5;
+      realY += (dy / dist) * 6.5;
+      player.x = realX;
+      player.y = realY;
+    }
+
+    // Spawn trailing bubbles behind your cup
+    bubbles.push({
+      x: player.x + (Math.random() - 0.5) * 20,
+      y: player.y + (Math.random() - 0.5) * 20,
+      r: 4 + Math.random() * 5,
+      life: 25
+    });
+  }
+
+  // 3. Draw & float trailing bubbles
+  bubbles.forEach((b, idx) => {
+    b.life--;
+    b.y -= 0.8;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (b.life <= 0) bubbles.splice(idx, 1);
+  });
+});
+</script><button id="pausebtn" onclick="togglePause()" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;border:2px solid #5c4033;background:#fdf6ec;color:#5c4033;font-weight:bold;font-size:14px;z-index:15;">|| PAUSE</button>
+
+<script>
+let popups = [];
+let combo = 0;
+let comboTimer = 0;
+let isPaused = false;
+let lastTrackedScore = 0;
+
+function togglePause() {
+  if (!gameStarted || isGameOver) return;
+  isPaused = !isPaused;
+  document.getElementById('pausebtn').innerText = isPaused ? '▶ RESUME' : '|| PAUSE';
+}
+
+addons.push(() => {
+  if (!gameStarted || isGameOver) return;
+
+  // Freeze gameplay when paused
+  if (isPaused) {
+    realX = player.x;
+    realY = player.y;
+    ctx.fillStyle = 'rgba(61, 35, 20, 0.35)';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PAUSED', c.width / 2, c.height / 2);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  // Detect points gained to trigger Combo Streak & Floating Pop Text
+  if (score > lastTrackedScore) {
+    let gained = score - lastTrackedScore;
+    combo++;
+    comboTimer = 140; // ~2.3 seconds to keep combo alive
+
+    if (combo > 1) {
+      let bonus = combo * 2;
+      score += bonus;
+      popups.push({ x: player.x, y: player.y - 35, text: `+${gained + bonus} (${combo}x!)`, color: '#ff4d94', life: 45 });
+    } else {
+      popups.push({ x: player.x, y: player.y - 35, text: `+${gained}`, color: '#5c4033', life: 40 });
+    }
+    lastTrackedScore = score;
+  }
+
+  // Count down combo timer
+  if (comboTimer > 0) {
+    comboTimer--;
+    if (comboTimer === 0) combo = 0;
+  }
+
+  // Draw & float pop-up score numbers
+  popups.forEach((p, idx) => {
+    p.y -= 1.2;
+    p.life--;
+    ctx.fillStyle = p.color;
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.textAlign = 'left';
+    if (p.life <= 0) popups.splice(idx, 1);
+  });
+});
+</script>
+<button id="pausebtn" onclick="togglePause()" style="position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;border:2px solid #5c4033;background:#fdf6ec;color:#5c4033;font-weight:bold;font-size:14px;z-index:15;">|| PAUSE</button>
+
+<script>
+let popups = [];
+let combo = 0;
+let comboTimer = 0;
+let isPaused = false;
+let lastTrackedScore = 0;
+
+function togglePause() {
+  if (!gameStarted || isGameOver) return;
+  isPaused = !isPaused;
+  document.getElementById('pausebtn').innerText = isPaused ? '▶ RESUME' : '|| PAUSE';
+}
+
+addons.push(() => {
+  if (!gameStarted || isGameOver) return;
+
+  // Freeze gameplay when paused
+  if (isPaused) {
+    realX = player.x;
+    realY = player.y;
+    ctx.fillStyle = 'rgba(61, 35, 20, 0.35)';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('PAUSED', c.width / 2, c.height / 2);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  // Detect points gained to trigger Combo Streak & Floating Pop Text
+  if (score > lastTrackedScore) {
+    let gained = score - lastTrackedScore;
+    combo++;
+    comboTimer = 140; // ~2.3 seconds to keep combo alive
+
+    if (combo > 1) {
+      let bonus = combo * 2;
+      score += bonus;
+      popups.push({ x: player.x, y: player.y - 35, text: `+${gained + bonus} (${combo}x!)`, color: '#ff4d94', life: 45 });
+    } else {
+      popups.push({ x: player.x, y: player.y - 35, text: `+${gained}`, color: '#5c4033', life: 40 });
+    }
+    lastTrackedScore = score;
+  }
+
+  // Count down combo timer
+  if (comboTimer > 0) {
+    comboTimer--;
+    if (comboTimer === 0) combo = 0;
+  }
+
+  // Draw & float pop-up score numbers
+  popups.forEach((p, idx) => {
+    p.y -= 1.2;
+    p.life--;
+    ctx.fillStyle = p.color;
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.textAlign = 'left';
+    if (p.life <= 0) popups.splice(idx, 1);
+  });
+});
+</script>
+<button id="bagbtn" onclick="toggleBag()" style="position:fixed;bottom:110px;left:25px;width:70px;height:70px;border-radius:50%;border:none;background:#4ea8de;color:white;font-weight:bold;font-size:13px;opacity:0.9;user-select:none;z-index:15;">BAG</button>
+
+<div id="loadoutbar" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:12;"></div>
+
+<div id="bagmodal" style="display:none;position:fixed;inset:0;background:rgba(61,35,20,0.88);color:#fdf6ec;font-family:sans-serif;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:25;">
+  <h2 style="margin-bottom:6px;">Topping Inventory</h2>
+  <p style="font-size:14px;color:#e6ccb2;margin-bottom:16px;">Tap a slot below, then tap a topping to equip it!</p>
+  <div id="modalslots" style="display:flex;gap:10px;margin-bottom:22px;"></div>
+  <div id="bagitems" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:340px;margin-bottom:25px;"></div>
+  <button onclick="toggleBag()" style="padding:12px 32px;font-size:16px;font-weight:bold;border:none;border-radius:25px;background:#ff6b6b;color:white;">Done</button>
+</div>
+
+<script>
+const toppingCatalog = {
+  tapioca:    { name: 'Tapioca',    color: '#3d2314', r: 10, dmg: 0.25, heal: 0,    unlocked: true },
+  ice:        { name: 'Ice Cube',   color: '#90e0ef', r: 11, dmg: 0.55, heal: 0,    unlocked: true },
+  strawberry: { name: 'Berry Heal', color: '#ff4d6d', r: 10, dmg: 0.15, heal: 0.04, unlocked: false },
+  popping:    { name: 'Pop Boba',   color: '#ffbe0b', r: 13, dmg: 0.90, heal: 0,    unlocked: false }
+};
+
+// Your 5 active loadout slots (starts with 3 Tapioca + 2 Ice Cubes)
+let loadout = ['tapioca', 'ice', 'tapioca', 'ice', 'tapioca'];
+let selectedSlot = 0;
+let bagOpen = false;
+let lastBagScore = 0;
+
+function renderLoadoutUI() {
+  const bar = document.getElementById('loadoutbar');
+  const modalSlots = document.getElementById('modalslots');
+  bar.innerHTML = '';
+  modalSlots.innerHTML = '';
+
+  loadout.forEach((key, idx) => {
+    let item = toppingCatalog[key];
+    // Bottom HUD slot
+    let slotDiv = document.createElement('div');
+    slotDiv.style.cssText = `width:44px;height:44px;border-radius:10px;background:rgba(253,246,236,0.9);border:3px solid ${idx === selectedSlot ? '#ff6b6b' : '#5c4033'};display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:bold;color:#5c4033;`;
+    slotDiv.innerHTML = `<div style="width:16px;height:16px;border-radius:50%;background:${item.color};margin-bottom:2px;"></div>${item.name.split(' ')[0]}`;
+    slotDiv.onclick = () => { selectedSlot = idx; renderLoadoutUI(); };
+    bar.appendChild(slotDiv);
+
+    // Modal slot
+    let mSlot = slotDiv.cloneNode(true);
+    mSlot.style.width = '54px'; mSlot.style.height = '54px';
+    mSlot.onclick = () => { selectedSlot = idx; renderLoadoutUI(); };
+    modalSlots.appendChild(mSlot);
+  });
+
+  // Render unlocked toppings in bag
+  const bagDiv = document.getElementById('bagitems');
+  bagDiv.innerHTML = '';
+  Object.keys(toppingCatalog).forEach(key => {
+    let item = toppingCatalog[key];
+    let btn = document.createElement('button');
+    btn.style.cssText = `padding:10px 14px;border-radius:14px;border:2px solid #fdf6ec;background:${item.unlocked ? '#5c4033' : '#3a2a20'};color:${item.unlocked ? '#fdf6ec' : '#8c7a6b'};font-weight:bold;font-size:13px;display:flex;align-items:center;gap:6px;`;
+    btn.innerHTML = `<span style="width:14px;height:14px;border-radius:50%;background:${item.color};display:inline-block;"></span>${item.unlocked ? item.name : 'Locked (' + (key === 'strawberry' ? '50pts' : '150pts') + ')'}`;
+    if (item.unlocked) {
+      btn.onclick = () => {
+        loadout[selectedSlot] = key;
+        playPop(460);
+        renderLoadoutUI();
+      };
+    }
+    bagDiv.appendChild(btn);
+  });
+}
+
+function toggleBag() {
+  if (!gameStarted || isGameOver) return;
+  bagOpen = !bagOpen;
+  isPaused = bagOpen;
+  document.getElementById('bagmodal').style.display = bagOpen ? 'flex' : 'none';
+  if (bagOpen) renderLoadoutUI();
+}
+
+renderLoadoutUI();
+
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  // Unlock rare toppings as your score climbs!
+  if (score >= 50 && !toppingCatalog.strawberry.unlocked) {
+    toppingCatalog.strawberry.unlocked = true;
+    popups.push({ x: player.x, y: player.y - 50, text: 'UNLOCKED: Berry Heal!', color: '#ff4d6d', life: 70 });
+    renderLoadoutUI();
+  }
+  if (score >= 150 && !toppingCatalog.popping.unlocked) {
+    toppingCatalog.popping.unlocked = true;
+    popups.push({ x: player.x, y: player.y - 50, text: 'UNLOCKED: Pop Boba!', color: '#ffbe0b', life: 70 });
+    renderLoadoutUI();
+  }
+
+  // Draw your custom 5-slot Loadout orbiting around your cup & apply each slot's effect!
+  for (let i = 0; i < 5; i++) {
+    let item = toppingCatalog[loadout[i]];
+    let a = player.angle + (i * Math.PI * 2 / 5);
+    let px = player.x + Math.cos(a) * player.orbitR;
+    let py = player.y + Math.sin(a) * player.orbitR;
+
+    // Draw custom topping color & size
+    ctx.fillStyle = item.color;
+    ctx.beginPath(); ctx.arc(px, py, item.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    // Passive healing from Berry Heal slots
+    if (item.heal > 0 && player.hp < player.maxHp) {
+      player.hp = Math.min(player.maxHp, player.hp + item.heal);
+    }
+
+    // Bonus damage to Sugar Bugs, Flies & Bosses
+    enemies.forEach(en => {
+      if (Math.hypot(px - en.x, py - en.y) < item.r + en.r) en.hp -= item.dmg;
+    });
+    flies.forEach(fly => {
+      if (Math.hypot(px - fly.x, py - fly.y) < item.r + fly.r) fly.hp -= item.dmg;
+    });
+    bosses.forEach(b => {
+      if (Math.hypot(px - b.x, py - b.y) < item.r + b.r) b.hp -= item.dmg;
+    });
+  }
+});
+</script>
+
