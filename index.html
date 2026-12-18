@@ -1388,4 +1388,58 @@ addons.push(() => {
   ).join('');
 });
 </script>
+<script>
+let floorOrbs = [];
+let lastTrackedKillsScore = 0;
+
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  // 1. Spawn glowing physical orbs on the floor whenever you score big (Jawbreakers, Rivals, Bosses)
+  if (score - lastTrackedKillsScore >= 30) {
+    let orbColor = rarityRanks[Math.min(rarityIdx + 1, rarityRanks.length - 1)].color;
+    for (let k = 0; k < 3; k++) {
+      floorOrbs.push({
+        x: player.x + (Math.random() - 0.5) * 160,
+        y: player.y + (Math.random() - 0.5) * 160,
+        color: orbColor,
+        pulse: Math.random() * 5,
+        life: 600
+      });
+    }
+  }
+  lastTrackedKillsScore = score;
+
+  // 2. Magnetize, draw, and collect floor orbs
+  floorOrbs.forEach((orb, idx) => {
+    orb.life--;
+    orb.pulse += 0.12;
+
+    // Gentle magnetic pull toward your boba cup when you get close!
+    let dx = player.x - orb.x, dy = player.y - orb.y;
+    let dist = Math.hypot(dx, dy);
+    if (dist < 130 && dist > 1) {
+      orb.x += (dx / dist) * 3.2;
+      orb.y += (dy / dist) * 3.2;
+    }
+
+    // Draw glowing orb with outer halo
+    let r = 8 + Math.sin(orb.pulse) * 2;
+    ctx.fillStyle = orb.color;
+    ctx.beginPath(); ctx.arc(orb.x, orb.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Collect when touching your boba cup
+    if (dist < player.r + r) {
+      score += 10;
+      player.hp = Math.min(player.maxHp, player.hp + 8);
+      popups.push({ x: orb.x, y: orb.y - 10, text: '+10 ✨', color: orb.color, life: 35 });
+      playPop(560);
+      floorOrbs.splice(idx, 1);
+    } else if (orb.life <= 0) {
+      floorOrbs.splice(idx, 1);
+    }
+  });
+});
+</script>
 
