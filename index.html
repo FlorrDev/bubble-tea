@@ -51,3 +51,21 @@ loop();
 </script>
 </body>
 </html>
+<script>
+player.angle = 0;
+player.orbitR = 65;
+
+addons.push(() => {
+  player.angle += 0.06;
+  for (let i = 0; i < 5; i++) {
+    let a = player.angle + (i * Math.PI * 2 / 5);
+    let px = player.x + Math.cos(a) * player.orbitR;
+    let py = player.y + Math.sin(a) * player.orbitR;
+
+    ctx.fillStyle = '#3d2314';
+    ctx.beginPath();
+    ctx.arc(px, py, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+});
+</script>
