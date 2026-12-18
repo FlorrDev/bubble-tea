@@ -1,1 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  body { margin: 0; overflow: hidden; background: #fdf6ec; touch-action: none; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+c.width = innerWidth; c.height = innerHeight;
+
+// 1. Your Boba Cup setup
+let player = { x: c.width / 2, y: c.height / 2, r: 28 };
+let target = { x: player.x, y: player.y };
+
+// 2. Follow your finger on iPad (or mouse on PC)
+c.addEventListener('touchstart', e => { target.x = e.touches[0].clientX; target.y = e.touches[0].clientY; });
+c.addEventListener('touchmove', e => { target.x = e.touches[0].clientX; target.y = e.touches[0].clientY; });
+c.addEventListener('mousemove', e => { target.x = e.clientX; target.y = e.clientY; });
+
+function loop() {
+  // Clear screen with warm cream color
+  ctx.fillStyle = '#fdf6ec';
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Smoothly slide toward your finger
+  player.x += (target.x - player.x) * 0.1;
+  player.y += (target.y - player.y) * 0.1;
+
+  // Draw the Boba Cup
+  ctx.fillStyle = '#d4a373';
+  ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5c4033'; ctx.lineWidth = 4; ctx.stroke();
+
+  // Draw the pink straw
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fillRect(player.x - 5, player.y - 34, 10, 22);
+
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
 
