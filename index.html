@@ -469,3 +469,98 @@ addons.push(() => {
   });
 });
 </script>
+<script>
+let flies = [];
+let healDrops = [];
+
+function spawnFly() {
+  flies.push({
+    x: Math.random() < 0.5 ? 20 : c.width - 20,
+    y: Math.random() * c.height,
+    r: 11,
+    hp: 2,
+    speed: 2.6,
+    wiggle: Math.random() * 10
+  });
+}
+for (let i = 0; i < 4; i++) spawnFly();
+
+addons.push(() => {
+  if (!gameStarted || isGameOver) return;
+
+  // 1. Update & draw fast Buzzing Fruit Flies
+  flies.forEach((fly, fIdx) => {
+    fly.wiggle += 0.2;
+    let dx = player.x - fly.x, dy = player.y - fly.y;
+    let dist = Math.hypot(dx, dy);
+
+    // Chase player with a buzzing zig-zag motion
+    if (dist > 1) {
+      fly.x += (dx / dist) * fly.speed + Math.cos(fly.wiggle) * 1.8;
+      fly.y += (dy / dist) * fly.speed + Math.sin(fly.wiggle) * 1.8;
+    }
+
+    // Hurt player if fly touches cup
+    if (dist < player.r + fly.r) {
+      player.hp -= 0.5;
+    }
+
+    // Check hits from your 5 orbiting toppings
+    let t = toppings[currentTier];
+    for (let i = 0; i < 5; i++) {
+      let a = player.angle + (i * Math.PI * 2 / 5);
+      let px = player.x + Math.cos(a) * player.orbitR;
+      let py = player.y + Math.sin(a) * player.orbitR;
+      if (Math.hypot(px - fly.x, py - fly.y) < t.size + fly.r) {
+        fly.hp -= (0.35 + t.bonusDmg);
+      }
+    }
+
+    // Check hits from fired SHOOT pearls
+    shots.forEach(s => {
+      if (Math.hypot(s.x - fly.x, s.y - fly.y) < 7 + fly.r) {
+        fly.hp -= 2 + currentTier;
+        s.life = 0;
+      }
+    });
+
+    // Draw Fly (dark body + tiny fluttering white wings)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(fly.x - 6, fly.y - 6, 5, 0, Math.PI * 2);
+    ctx.arc(fly.x + 6, fly.y - 6, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#2b2d42';
+    ctx.beginPath(); ctx.arc(fly.x, fly.y, fly.r, 0, Math.PI * 2); ctx.fill();
+
+    // Fly Defeated!
+    if (fly.hp <= 0) {
+      flies.splice(fIdx, 1);
+      score += 15;
+      document.getElementById('hud').innerText = `Score: ${score} | ${toppings[currentTier].name}`;
+      if (Math.random() < 0.35) {
+        healDrops.push({ x: fly.x, y: fly.y, life: 400 });
+      }
+      spawnFly();
+    }
+  });
+
+  // 2. Draw & collect Healing Strawberry Drops (+25 HP)
+  healDrops.forEach((h, hIdx) => {
+    h.life--;
+    ctx.fillStyle = '#ff4d6d';
+    ctx.beginPath(); ctx.arc(h.x, h.y, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#52b788';
+    ctx.fillRect(h.x - 4, h.y - 12, 8, 4); // Tiny green leaf
+
+    if (Math.hypot(player.x - h.x, player.y - h.y) < player.r + 12) {
+      player.hp = Math.min(player.maxHp, player.hp + 25);
+      playPop(680);
+      healDrops.splice(hIdx, 1);
+    } else if (h.life <= 0) {
+      healDrops.splice(hIdx, 1);
+    }
+  });
+});
+</script>
