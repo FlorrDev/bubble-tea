@@ -67,5 +67,51 @@ function step2() {
   requestAnimationFrame(step2);
 }
 step2();
+<script>
+// 1. Lock the screen so dragging your finger doesn't bounce or zoom the iPad page
+document.body.style.position = 'fixed';
+document.body.style.width = '100%';
+document.body.style.height = '100%';
+
+// 2. Stop the random jumping by resetting target cleanly on touch
+c.ontouchstart = e => {
+  e.preventDefault();
+  target.x = e.touches[0].clientX;
+  target.y = e.touches[0].clientY;
+};
+c.ontouchmove = e => {
+  e.preventDefault();
+  target.x = e.touches[0].clientX;
+  target.y = e.touches[0].clientY;
+};
+
+// 3. Give your Boba Cup a clear plastic rim, milk tea gradient, and cute face so it doesn't look like a coconut!
+const fixCupLoop = loop;
+loop = function() {
+  fixCupLoop();
+
+  // Milky tea body
+  ctx.fillStyle = '#e6ccb2';
+  ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+
+  // Clear plastic cup rim
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+
+  // Wide boba straw (angled slightly)
+  ctx.save();
+  ctx.translate(player.x + 8, player.y - 8);
+  ctx.rotate(0.3);
+  ctx.fillStyle = '#ff758f';
+  ctx.fillRect(-5, -18, 10, 22);
+  ctx.restore();
+
+  // Cute eyes so it looks alive
+  ctx.fillStyle = '#3d2314';
+  ctx.beginPath();
+  ctx.arc(player.x - 8, player.y + 4, 3, 0, Math.PI * 2);
+  ctx.arc(player.x + 8, player.y + 4, 3, 0, Math.PI * 2);
+  ctx.fill();
+};
 </script>
+
 
