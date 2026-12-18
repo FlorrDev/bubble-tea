@@ -902,4 +902,83 @@ addons.push(() => {
   }
 });
 </script>
+<script>
+// Add 2 new toppings into your existing Inventory catalog!
+toppingCatalog.matcha = { name: 'Matcha', color: '#52b788', r: 10, dmg: 0.45, heal: 0, unlocked: false };
+toppingCatalog.dragon = { name: 'Dragonfruit', color: '#ff007f', r: 14, dmg: 1.4, heal: 0, unlocked: false };
+
+// Track break/recharge cooldowns for each of your 5 orbiting slots
+let slotCooldowns = [0, 0, 0, 0, 0];
+
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  // Unlock the 2 new toppings as your score climbs higher!
+  if (score >= 250 && !toppingCatalog.matcha.unlocked) {
+    toppingCatalog.matcha.unlocked = true;
+    popups.push({ x: player.x, y: player.y - 50, text: 'UNLOCKED: Matcha Cube!', color: '#52b788', life: 70 });
+    renderLoadoutUI();
+  }
+  if (score >= 400 && !toppingCatalog.dragon.unlocked) {
+    toppingCatalog.dragon.unlocked = true;
+    popups.push({ x: player.x, y: player.y - 50, text: 'UNLOCKED: Dragonfruit!', color: '#ff007f', life: 70 });
+    renderLoadoutUI();
+  }
+
+  // Handle *florr.io* break & recharge animations for all 5 slots
+  for (let i = 0; i < 5; i++) {
+    let key = loadout[i];
+    let item = toppingCatalog[key];
+    let a = player.angle + (i * Math.PI * 2 / 5);
+    let px = player.x + Math.cos(a) * player.orbitR;
+    let py = player.y + Math.sin(a) * player.orbitR;
+
+    // If this topping is currently broken & recharging:
+    if (slotCooldowns[i] > 0) {
+      slotCooldowns[i]--;
+      // Draw a faint dashed recharge ghost ring so you see it regenerating!
+      ctx.strokeStyle = 'rgba(92, 64, 51, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, item.r * (1 - slotCooldowns[i] / 90), 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+
+    // Check if this active topping slams into an enemy -> deal burst damage + knockback + break!
+    let hitSomething = false;
+
+    enemies.forEach(en => {
+      if (!hitSomething && Math.hypot(px - en.x, py - en.y) < item.r + en.r) {
+        en.hp -= 1.2 + item.dmg * 2;
+        en.x += (en.x - player.x) * 0.15; // Knockback!
+        en.y += (en.y - player.y) * 0.15;
+        hitSomething = true;
+      }
+    });
+
+    flies.forEach(fly => {
+      if (!hitSomething && Math.hypot(px - fly.x, py - fly.y) < item.r + fly.r) {
+        fly.hp -= 1.2 + item.dmg * 2;
+        fly.x += (fly.x - player.x) * 0.2;
+        fly.y += (fly.y - player.y) * 0.2;
+        hitSomething = true;
+      }
+    });
+
+    bosses.forEach(b => {
+      if (!hitSomething && Math.hypot(px - b.x, py - b.y) < item.r + b.r) {
+        b.hp -= 1.5 + item.dmg * 2.5;
+        hitSomething = true;
+      }
+    });
+
+    // Break the topping temporarily after a slam (Matcha recharges super fast!)
+    if (hitSomething) {
+      slotCooldowns[i] = key === 'matcha' ? 35 : 85;
+      playPop(260);
+    }
+  }
+});
+</script>
 
