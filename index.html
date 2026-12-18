@@ -981,4 +981,113 @@ addons.push(() => {
   }
 });
 </script>
+<script>
+// 1. Add 4 new exotic toppings to your Inventory catalog
+toppingCatalog.honey   = { name: 'Honey Drop',   color: '#ffb703', r: 11, dmg: 0.70, heal: 0.03, unlocked: false };
+toppingCatalog.taro    = { name: 'Taro Star',    color: '#9d4edd', r: 12, dmg: 1.15, heal: 0,    unlocked: false };
+toppingCatalog.crystal = { name: 'Crystal Jelly',color: '#00f5d4', r: 11, dmg: 1.50, heal: 0,    unlocked: false };
+toppingCatalog.golden  = { name: 'Golden Boba',  color: '#ffd166', r: 15, dmg: 2.20, heal: 0.05, unlocked: false };
+
+// 2. Full 6-Tier Rarity Ladder (Common -> Mythic!)
+const rarityRanks = [
+  { name: 'Common',    color: '#7f8c8d', mult: 1.0, minScore: 0 },
+  { name: 'Unusual',   color: '#2ecc71', mult: 1.3, minScore: 80 },
+  { name: 'Rare',      color: '#3498db', mult: 1.7, minScore: 200 },
+  { name: 'Epic',      color: '#9b59b6', mult: 2.2, minScore: 400 },
+  { name: 'Legendary', color: '#e67e22', mult: 3.0, minScore: 700 },
+  { name: 'Mythic',    color: '#00e5ff', mult: 4.2, minScore: 1200 }
+];
+let rarityIdx = 0;
+
+// Upgrade the Bag UI so locked items show their exact unlock scores cleanly
+const originalRenderUI = renderLoadoutUI;
+renderLoadoutUI = function() {
+  originalRenderUI();
+  const bagDiv = document.getElementById('bagitems');
+  bagDiv.innerHTML = '';
+  const unlockScores = {
+    tapioca: 0, ice: 0, strawberry: 50, honey: 120,
+    popping: 200, matcha: 300, taro: 450, dragon: 600,
+    crystal: 850, golden: 1100
+  };
+
+  Object.keys(toppingCatalog).forEach(key => {
+    let item = toppingCatalog[key];
+    let req = unlockScores[key] || 0;
+    let btn = document.createElement('button');
+    btn.style.cssText = `padding:9px 13px;border-radius:14px;border:2px solid ${rarityRanks[rarityIdx].color};background:${item.unlocked ? '#5c4033' : '#3a2a20'};color:${item.unlocked ? '#fdf6ec' : '#9e8b7c'};font-weight:bold;font-size:12px;display:flex;align-items:center;gap:6px;`;
+    btn.innerHTML = `<span style="width:13px;height:13px;border-radius:50%;background:${item.color};display:inline-block;"></span>${item.unlocked ? item.name : 'Locked (' + req + 'pts)'}`;
+    if (item.unlocked) {
+      btn.onclick = () => {
+        loadout[selectedSlot] = key;
+        playPop(480);
+        renderLoadoutUI();
+      };
+    }
+    bagDiv.appendChild(btn);
+  });
+};
+
+addons.push(() => {
+  if (!gameStarted || isGameOver || bagOpen) return;
+
+  // 3. Check Rarity Rank Promotions!
+  if (rarityIdx < rarityRanks.length - 1 && score >= rarityRanks[rarityIdx + 1].minScore) {
+    rarityIdx++;
+    let rank = rarityRanks[rarityIdx];
+    popups.push({ x: player.x, y: player.y - 60, text: `RARITY UP: ${rank.name.toUpperCase()}!`, color: rank.color, life: 85 });
+    playPop(640);
+    renderLoadoutUI();
+  }
+
+  // 4. Unlock the 4 New Exotic Toppings as score climbs
+  const newUnlocks = [
+    { key: 'honey',   pts: 120, label: 'Honey Drop' },
+    { key: 'taro',    pts: 450, label: 'Taro Star' },
+    { key: 'crystal', pts: 850, label: 'Crystal Jelly' },
+    { key: 'golden',  pts: 1100, label: 'Golden Boba' }
+  ];
+  newUnlocks.forEach(u => {
+    if (score >= u.pts && !toppingCatalog[u.key].unlocked) {
+      toppingCatalog[u.key].unlocked = true;
+      popups.push({ x: player.x, y: player.y - 48, text: `UNLOCKED: ${u.label}!`, color: toppingCatalog[u.key].color, life: 75 });
+      playPop(580);
+      renderLoadoutUI();
+    }
+  });
+
+  // 5. Update top-left HUD with Rarity Rank badge + apply Rarity aura & bonus damage!
+  let rank = rarityRanks[rarityIdx];
+  const hud = document.getElementById('hud');
+  hud.innerText = `Score: ${score} | [${rank.name}]`;
+  hud.style.color = rank.color;
+
+  // Draw glowing Rarity Aura ring around your 5 orbiting toppings & apply rarity multiplier
+  for (let i = 0; i < 5; i++) {
+    if (slotCooldowns[i] > 0) continue;
+    let key = loadout[i];
+    let item = toppingCatalog[key];
+    let a = player.angle + (i * Math.PI * 2 / 5);
+    let px = player.x + Math.cos(a) * player.orbitR;
+    let py = player.y + Math.sin(a) * player.orbitR;
+
+    // Rarity outer ring glow
+    if (rarityIdx > 0) {
+      ctx.strokeStyle = rank.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(px, py, item.r + 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Apply extra Rarity multiplier damage to nearby enemies
+    let extraDmg = item.dmg * (rank.mult - 1);
+    if (extraDmg > 0) {
+      enemies.forEach(en => { if (Math.hypot(px - en.x, py - en.y) < item.r + en.r) en.hp -= extraDmg; });
+      flies.forEach(fly => { if (Math.hypot(px - fly.x, py - fly.y) < item.r + fly.r) fly.hp -= extraDmg; });
+      bosses.forEach(b => { if (Math.hypot(px - b.x, py - b.y) < item.r + b.r) b.hp -= extraDmg; });
+    }
+  }
+});
+</script>
 
